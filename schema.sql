@@ -1,0 +1,62 @@
+-- ============================================================================
+-- Team Hours — database schema
+-- Run this once in your Supabase project:
+--   Supabase dashboard → SQL Editor → New query → paste → Run.
+-- ============================================================================
+
+-- ---- Profiles: a display name per user --------------------------------------
+create table if not exists public.profiles (
+  id         uuid primary key references auth.users (id) on delete cascade,
+  full_name  text,
+  created_at timestamptz not null default now()
+);
+
+-- ---- Time entries -----------------------------------------------------------
+create table if not exists public.time_entries (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null references auth.users (id) on delete cascade,
+  started_at timestamptz not null,
+  ended_at   timestamptz,                 -- null = currently clocked in
+  project    text,
+  note       text,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists time_entries_user_idx    on public.time_entries (user_id);
+create index if not exists time_entries_started_idx on public.time_entries (started_at desc);
+
+-- ============================================================================
+-- Row Level Security
+-- Model: any signed-in member can READ the whole team's timesheet,
+--        but can only WRITE (insert/update/delete) their own rows.
+-- ============================================================================
+alter table public.profiles     enable row level security;
+alter table public.time_entries enable row level security;
+
+-- Profiles: everyone signed in can read names; you manage only your own row.
+drop policy if exists "read profiles"   on public.profiles;
+drop policy if exists "upsert own profile" on public.profiles;
+drop policy if exists "update own profile" on public.profiles;
+create policy "read profiles"
+  on public.profiles for select to authenticated using (true);
+create policy "upsert own profile"
+  on public.profiles for insert to authenticated with check (auth.uid() = id);
+create policy "update own profile"
+  on public.profiles for update to authenticated using (auth.uid() = id);
+
+-- Time entries: read all, write own.
+drop policy if exists "read entries"   on public.time_entries;
+drop policy if exists "insert own entries" on public.time_entries;
+drop policy if exists "update own entries" on public.time_entries;
+drop policy if exists "delete own entries" on public.time_entries;
+create policy "read entries"
+  on public.time_entries for select to authenticated using (true);
+create policy "insert own entries"
+  on public.time_entries for insert to authenticated with check (auth.uid() = user_id);
+create policy "update own entries"
+  on public.time_entries for update to authenticated using (auth.uid() = user_id);
+create policy "delete own entries"
+  on public.time_entries for delete to authenticated using (auth.uid() = user_id);
+
+-- ---- Realtime: push live updates to all open browsers -----------------------
+alter publication supabase_realtime add table public.time_entries;

@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Team Hours</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⏱️</text></svg>" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- ============ AUTH SCREEN ============ -->
+    <section id="auth-screen" class="screen">
+      <div class="auth-card">
+        <h1 class="brand">⏱️ Team Hours</h1>
+        <p class="auth-sub">Track work hours with your partners.</p>
+
+        <div id="config-warning" class="banner banner-warn hidden">
+          ⚠️ The app isn't connected yet. Edit <code>config.js</code> with your
+          Supabase URL and anon key. See the README.
+        </div>
+
+        <div class="tabs">
+          <button class="tab active" data-authtab="signin">Sign in</button>
+          <button class="tab" data-authtab="signup">Sign up</button>
+        </div>
+
+        <form id="auth-form" autocomplete="on">
+          <label class="field hidden" id="name-field">
+            <span>Full name</span>
+            <input type="text" id="auth-name" autocomplete="name" placeholder="Jane Smith" />
+          </label>
+          <label class="field">
+            <span>Email</span>
+            <input type="email" id="auth-email" autocomplete="email" required placeholder="you@work.com" />
+          </label>
+          <label class="field">
+            <span>Password</span>
+            <input type="password" id="auth-password" autocomplete="current-password" required minlength="6" placeholder="••••••••" />
+          </label>
+          <button type="submit" class="btn btn-primary btn-block" id="auth-submit">Sign in</button>
+        </form>
+        <p id="auth-msg" class="msg"></p>
+      </div>
+    </section>
+
+    <!-- ============ MAIN APP ============ -->
+    <section id="main-screen" class="screen hidden">
+      <header class="topbar">
+        <div class="brand-sm">⏱️ Team Hours</div>
+        <div class="topbar-right">
+          <span id="who" class="who"></span>
+          <button id="signout-btn" class="btn btn-ghost">Sign out</button>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- Live timer -->
+        <div class="card timer-card">
+          <div class="timer-left">
+            <div class="timer-label">Live timer</div>
+            <div id="timer-display" class="timer-display">00:00:00</div>
+            <div id="timer-since" class="timer-since"></div>
+          </div>
+          <div class="timer-right">
+            <input type="text" id="timer-project" class="inline-input" placeholder="Project / client (optional)" />
+            <input type="text" id="timer-note" class="inline-input" placeholder="What are you working on? (optional)" />
+            <button id="clock-btn" class="btn btn-primary btn-lg">Clock in</button>
+          </div>
+        </div>
+
+        <!-- Manual entry -->
+        <details class="card manual-card">
+          <summary>➕ Add hours manually</summary>
+          <form id="manual-form" class="manual-grid">
+            <label class="field">
+              <span>Date</span>
+              <input type="date" id="m-date" required />
+            </label>
+            <label class="field">
+              <span>Start</span>
+              <input type="time" id="m-start" />
+            </label>
+            <label class="field">
+              <span>End</span>
+              <input type="time" id="m-end" />
+            </label>
+            <label class="field">
+              <span>Or total hours</span>
+              <input type="number" id="m-hours" step="0.25" min="0" placeholder="e.g. 2.5" />
+            </label>
+            <label class="field field-wide">
+              <span>Project / client</span>
+              <input type="text" id="m-project" placeholder="Optional" />
+            </label>
+            <label class="field field-wide">
+              <span>Note</span>
+              <input type="text" id="m-note" placeholder="Optional" />
+            </label>
+            <button type="submit" class="btn btn-primary">Add entry</button>
+          </form>
+          <p id="manual-msg" class="msg"></p>
+        </details>
+
+        <!-- Summary + filters -->
+        <div class="toolbar">
+          <div class="seg" id="range-seg">
+            <button class="seg-btn active" data-range="week">This week</button>
+            <button class="seg-btn" data-range="month">This month</button>
+            <button class="seg-btn" data-range="all">All time</button>
+          </div>
+          <div class="seg" id="who-seg">
+            <button class="seg-btn active" data-who="all">Everyone</button>
+            <button class="seg-btn" data-who="me">Just me</button>
+          </div>
+          <button id="export-btn" class="btn btn-ghost">⬇ Export CSV</button>
+        </div>
+
+        <div id="summary" class="summary-row"></div>
+
+        <!-- Entries table -->
+        <div class="card">
+          <table class="entries">
+            <thead>
+              <tr>
+                <th>Who</th><th>Date</th><th>Start</th><th>End</th>
+                <th>Hours</th><th>Project</th><th>Note</th><th></th>
+              </tr>
+            </thead>
+            <tbody id="entries-body"></tbody>
+          </table>
+          <p id="entries-empty" class="empty hidden">No entries in this range yet.</p>
+        </div>
+      </main>
+    </section>
+  </div>
+
+  <!-- Supabase client (pinned version) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+  <!-- Your project config (edit this file) -->
+  <script src="config.js"></script>
+  <!-- App logic -->
+  <script src="app.js"></script>
+</body>
+</html>
