@@ -5,6 +5,8 @@ add hours manually, and everyone sees one combined timesheet in real time.
 
 - **Live clock in / clock out** timer
 - **Manual entry** (start–end times, or a total-hours number)
+- **Daily hours grid** — each person's hours per day with a **5 h/day goal** (green = met, amber = under), a "days met" count, and weekly totals
+- **Shared tasks** — daily and weekly to-do lists everyone can see
 - **Shared team view** — see who worked what, with per-person and total summaries
 - **Week / month / all-time** filters and **CSV export**
 - No build step, no server to run. Just static files + a free Supabase backend.
@@ -100,5 +102,8 @@ immediately appear in the shared timesheet.
   placeholder values. Paste in your real Supabase URL and anon key.
 - **Can sign up but see no entries from others** — make sure you ran
   `schema.sql` (it sets the Row Level Security policies and realtime).
+- **Tasks section shows an error or stays empty** — the `tasks` table is
+  newer. Re-run the whole `schema.sql` in Supabase (SQL Editor → paste → Run);
+  it's safe to run again and just adds the missing `tasks` table.
 - **Email confirmation** — if sign-up says "check your email", confirm via the
   link, then sign in. You can disable this in Supabase → Authentication.

@@ -35,6 +35,8 @@
   let tick = null;          // interval for the live timer
   let range = "week";
   let whoFilter = "all";
+  let tasks = [];           // shared daily / weekly tasks
+  const DAILY_GOAL = 5;     // target work hours per person per day
 
   // ===========================================================================
   // AUTH
@@ -113,6 +115,7 @@
     mainScreen.classList.remove("hidden");
     await ensureProfile();
     await loadEntries();
+    await loadTasks();
     subscribeRealtime();
   }
 
@@ -141,10 +144,92 @@
   }
 
   function subscribeRealtime() {
-    sb.channel("entries")
+    sb.channel("team-hours")
       .on("postgres_changes", { event: "*", schema: "public", table: "time_entries" },
         () => loadEntries())
+      .on("postgres_changes", { event: "*", schema: "public", table: "tasks" },
+        () => loadTasks())
       .subscribe();
+  }
+
+  // ===========================================================================
+  // TASKS (shared daily / weekly)
+  // ===========================================================================
+  $("task-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const title = $("task-title").value.trim();
+    if (!title) return;
+    addTask(title, $("task-scope").value);
+    $("task-title").value = "";
+  });
+
+  async function loadTasks() {
+    const { data, error } = await sb.from("tasks")
+      .select("*").order("created_at", { ascending: true });
+    if (error) { console.error(error); return; }
+    tasks = data || [];
+    renderTasks();
+  }
+
+  async function addTask(title, scope) {
+    const period_date =
+      scope === "weekly" ? localDate(mondayOf(new Date())) : localDate(new Date());
+    const { error } = await sb.from("tasks").insert({
+      user_id: me.id, title, scope, period_date, done: false,
+    });
+    if (error) return alert(error.message);
+    await loadTasks();
+  }
+
+  async function toggleTask(id, done) {
+    const { error } = await sb.from("tasks").update({ done }).eq("id", id);
+    if (error) return alert(error.message);
+    await loadTasks();
+  }
+
+  async function deleteTask(id) {
+    const { error } = await sb.from("tasks").delete().eq("id", id);
+    if (error) return alert(error.message);
+    await loadTasks();
+  }
+
+  function renderTasks() {
+    const today = localDate(new Date());
+    const monday = localDate(mondayOf(new Date()));
+    renderTaskList(
+      "tasks-daily", "daily-empty",
+      tasks.filter((t) => t.scope === "daily" && t.period_date === today)
+    );
+    renderTaskList(
+      "tasks-weekly", "weekly-empty",
+      tasks.filter((t) => t.scope === "weekly" && t.period_date === monday)
+    );
+  }
+
+  function renderTaskList(ulId, emptyId, list) {
+    const ul = $(ulId);
+    ul.innerHTML = "";
+    $(emptyId).classList.toggle("hidden", list.length > 0);
+    list.forEach((t) => {
+      const mine = t.user_id === me.id;
+      const li = document.createElement("li");
+      li.className = "task-item" + (t.done ? " done" : "");
+      li.innerHTML = `
+        <label class="task-check">
+          <input type="checkbox" ${t.done ? "checked" : ""} ${mine ? "" : "disabled"}
+                 data-toggle="${t.id}" />
+          <span class="task-text">${esc(t.title)}</span>
+        </label>
+        <span class="task-owner" title="${esc(nameFor(t.user_id))}">${esc(shortName(t.user_id))}</span>
+        ${mine ? `<button class="task-del" title="Delete" data-tdel="${t.id}">✕</button>` : ""}`;
+      ul.appendChild(li);
+    });
+    ul.querySelectorAll("[data-toggle]").forEach((c) =>
+      c.addEventListener("change", () => toggleTask(c.dataset.toggle, c.checked))
+    );
+    ul.querySelectorAll("[data-tdel]").forEach((b) =>
+      b.addEventListener("click", () => deleteTask(b.dataset.tdel))
+    );
   }
 
   // ===========================================================================
@@ -310,6 +395,7 @@
     renderTimer();
     const list = visibleEntries();
     renderSummary(list);
+    renderDaily();
     renderTable(list);
   }
 
@@ -405,8 +491,95 @@
   });
 
   // ===========================================================================
+  // DAILY HOURS GRID (5h/day goal) — always the current week (Mon–Sun)
+  // ===========================================================================
+  function renderDaily() {
+    const grid = $("daily-grid");
+    const monday = mondayOf(new Date());
+    const todayStr = localDate(new Date());
+
+    const days = [];
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(monday);
+      d.setDate(monday.getDate() + i);
+      days.push(d);
+    }
+    $("daily-week-label").textContent =
+      "Week of " + monday.toLocaleDateString([], { month: "short", day: "numeric" });
+
+    // hours[uid][YYYY-MM-DD] = total hours that local day
+    const hrs = {};
+    const seen = {};
+    entries.forEach((e) => {
+      const ds = localDate(new Date(e.started_at));
+      seen[e.user_id] = true;
+      (hrs[e.user_id] || (hrs[e.user_id] = {}));
+      hrs[e.user_id][ds] = (hrs[e.user_id][ds] || 0) + entryHours(e);
+    });
+
+    // People: just me, or me + everyone with entries.
+    let people;
+    if (whoFilter === "me") {
+      people = [me.id];
+    } else {
+      const others = Object.keys(seen).filter((id) => id !== me.id).sort((a, b) =>
+        nameFor(a).localeCompare(nameFor(b))
+      );
+      people = [me.id, ...others];
+    }
+
+    let html = "<thead><tr><th class='dperson'>Person</th>";
+    days.forEach((d) => {
+      const isToday = localDate(d) === todayStr;
+      html += `<th class="${isToday ? "today-col" : ""}">${
+        d.toLocaleDateString([], { weekday: "short" })
+      }<br><span class="dnum">${d.getDate()}</span></th>`;
+    });
+    html += "<th>Days met</th><th>Total</th></tr></thead><tbody>";
+
+    people.forEach((uid) => {
+      let met = 0, total = 0;
+      let cells = "";
+      days.forEach((d) => {
+        const ds = localDate(d);
+        const h = (hrs[uid] && hrs[uid][ds]) || 0;
+        total += h;
+        let cls = "dcell";
+        if (h >= DAILY_GOAL) { cls += " met"; met++; }
+        else if (h > 0) cls += " partial";
+        if (ds === todayStr) cls += " today-col";
+        cells += `<td class="${cls}">${h > 0 ? num1(h) : ""}</td>`;
+      });
+      html += `<tr><td class="dperson">${esc(nameFor(uid))}</td>${cells}` +
+        `<td class="dmet">${met}/7</td><td class="num">${fmtHours(total)}</td></tr>`;
+    });
+    html += "</tbody>";
+    grid.innerHTML = html;
+  }
+
+  // ===========================================================================
   // UTIL
   // ===========================================================================
+  function shortName(uid) {
+    if (uid === me.id) return "You";
+    return (profiles[uid] || "Teammate").split(" ")[0];
+  }
+  function localDate(d) {
+    const x = new Date(d);
+    const m = String(x.getMonth() + 1).padStart(2, "0");
+    const day = String(x.getDate()).padStart(2, "0");
+    return `${x.getFullYear()}-${m}-${day}`;
+  }
+  function mondayOf(d) {
+    const x = new Date(d);
+    const day = (x.getDay() + 6) % 7; // Monday = 0
+    x.setDate(x.getDate() - day);
+    x.setHours(0, 0, 0, 0);
+    return x;
+  }
+  function num1(h) {
+    return h.toFixed(1).replace(/\.0$/, "");
+  }
   function nameFor(uid) {
     if (uid === me.id) return myName + " (you)";
     return profiles[uid] || "Teammate";
