@@ -137,9 +137,22 @@
 
   <!-- Supabase client (pinned version) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-  <!-- Your project config (edit this file) -->
-  <script src="config.js"></script>
-  <!-- App logic -->
-  <script src="app.js"></script>
+  <!-- Cache-busting loader: config.js and app.js are fetched with a fresh
+       timestamp on every visit, so an updated config.js (new Supabase
+       settings) is NEVER served stale from a visitor's browser cache.
+       config.js loads first; app.js runs only after it. -->
+  <script>
+    (function () {
+      var v = Date.now();
+      function add(src, done) {
+        var s = document.createElement("script");
+        s.src = src + "?v=" + v;
+        s.onload = done || null;
+        s.onerror = done || null; // keep going even if config.js is missing
+        document.head.appendChild(s);
+      }
+      add("config.js", function () { add("app.js"); });
+    })();
+  </script>
 </body>
 </html>
