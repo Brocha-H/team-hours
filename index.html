@@ -102,10 +102,10 @@
           <p id="manual-msg" class="msg"></p>
         </details>
 
-        <!-- Tasks -->
-        <div class="card tasks-card">
-          <div class="tasks-head">
-            <h2 class="section-title">📋 Tasks</h2>
+        <!-- Tasks (collapsible) -->
+        <details class="card tasks-card" open>
+          <summary class="card-summary"><span class="section-title">📋 Tasks</span></summary>
+          <div class="tasks-body">
             <form id="task-form" class="task-form">
               <select id="task-scope" class="task-scope" aria-label="Task timeframe">
                 <option value="daily">Today</option>
@@ -114,20 +114,20 @@
               <input type="text" id="task-title" class="task-input" placeholder="Add a task…" maxlength="200" />
               <button type="submit" class="btn btn-primary">Add</button>
             </form>
-          </div>
-          <div class="tasks-cols">
-            <div class="task-col">
-              <h3 class="task-col-title">Daily <span class="task-sub">· today</span></h3>
-              <ul id="tasks-daily" class="task-list"></ul>
-              <p class="task-empty" id="daily-empty">No tasks for today yet.</p>
+            <div class="tasks-cols">
+              <div class="task-col">
+                <h3 class="task-col-title">Daily <span class="task-sub">· today</span></h3>
+                <ul id="tasks-daily" class="task-list"></ul>
+                <p class="task-empty" id="daily-empty">No tasks for today yet.</p>
+              </div>
+              <div class="task-col">
+                <h3 class="task-col-title">Weekly <span class="task-sub">· this week</span></h3>
+                <ul id="tasks-weekly" class="task-list"></ul>
+                <p class="task-empty" id="weekly-empty">No tasks for this week yet.</p>
+              </div>
             </div>
-            <div class="task-col">
-              <h3 class="task-col-title">Weekly <span class="task-sub">· this week</span></h3>
-              <ul id="tasks-weekly" class="task-list"></ul>
-              <p class="task-empty" id="weekly-empty">No tasks for this week yet.</p>
-            </div>
           </div>
-        </div>
+        </details>
 
         <!-- Summary + filters -->
         <div class="toolbar">
@@ -145,20 +145,14 @@
 
         <div id="summary" class="summary-row"></div>
 
-        <!-- Daily hours (5h/day goal) -->
+        <!-- Today's hours (5h/day goal) -->
         <div class="card">
           <div class="daily-head">
-            <h2 class="section-title">📅 Daily hours <span class="goal-chip">5h / day goal</span></h2>
-            <span class="daily-sub" id="daily-week-label"></span>
+            <h2 class="section-title">📅 Today's hours <span class="goal-chip">5h / day goal</span></h2>
+            <span class="daily-sub" id="daily-today-label"></span>
           </div>
-          <div class="daily-wrap">
-            <table class="daily-grid" id="daily-grid"></table>
-          </div>
-          <p class="daily-legend">
-            <span class="lg met">■</span> met 5h &nbsp;
-            <span class="lg partial">■</span> under 5h &nbsp;
-            <span class="lg none">■</span> none
-          </p>
+          <div id="daily-today" class="today-list"></div>
+          <p class="task-empty hidden" id="daily-today-empty">No hours logged today yet.</p>
         </div>
 
         <!-- Entries table -->

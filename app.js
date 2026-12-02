@@ -491,33 +491,24 @@
   });
 
   // ===========================================================================
-  // DAILY HOURS GRID (5h/day goal) — always the current week (Mon–Sun)
+  // TODAY'S HOURS (5h/day goal) — one row per person, progress toward 5h
   // ===========================================================================
   function renderDaily() {
-    const grid = $("daily-grid");
-    const monday = mondayOf(new Date());
+    const box = $("daily-today");
     const todayStr = localDate(new Date());
+    $("daily-today-label").textContent =
+      new Date().toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" });
 
-    const days = [];
-    for (let i = 0; i < 7; i++) {
-      const d = new Date(monday);
-      d.setDate(monday.getDate() + i);
-      days.push(d);
-    }
-    $("daily-week-label").textContent =
-      "Week of " + monday.toLocaleDateString([], { month: "short", day: "numeric" });
-
-    // hours[uid][YYYY-MM-DD] = total hours that local day
+    // Total hours logged TODAY per user.
     const hrs = {};
     const seen = {};
     entries.forEach((e) => {
-      const ds = localDate(new Date(e.started_at));
+      if (localDate(new Date(e.started_at)) !== todayStr) return;
       seen[e.user_id] = true;
-      (hrs[e.user_id] || (hrs[e.user_id] = {}));
-      hrs[e.user_id][ds] = (hrs[e.user_id][ds] || 0) + entryHours(e);
+      hrs[e.user_id] = (hrs[e.user_id] || 0) + entryHours(e);
     });
 
-    // People: just me, or me + everyone with entries.
+    // People: just me, or me + everyone who logged time today.
     let people;
     if (whoFilter === "me") {
       people = [me.id];
@@ -528,33 +519,18 @@
       people = [me.id, ...others];
     }
 
-    let html = "<thead><tr><th class='dperson'>Person</th>";
-    days.forEach((d) => {
-      const isToday = localDate(d) === todayStr;
-      html += `<th class="${isToday ? "today-col" : ""}">${
-        d.toLocaleDateString([], { weekday: "short" })
-      }<br><span class="dnum">${d.getDate()}</span></th>`;
-    });
-    html += "<th>Days met</th><th>Total</th></tr></thead><tbody>";
+    box.innerHTML = people.map((uid) => {
+      const h = hrs[uid] || 0;
+      const pct = Math.min(100, (h / DAILY_GOAL) * 100);
+      const met = h >= DAILY_GOAL;
+      return `<div class="today-row">
+        <div class="today-name">${esc(nameFor(uid))}</div>
+        <div class="today-bar"><div class="today-fill ${met ? "met" : ""}" style="width:${pct}%"></div></div>
+        <div class="today-val ${met ? "met" : ""}">${num1(h)} / ${DAILY_GOAL}h${met ? " ✓" : ""}</div>
+      </div>`;
+    }).join("");
 
-    people.forEach((uid) => {
-      let met = 0, total = 0;
-      let cells = "";
-      days.forEach((d) => {
-        const ds = localDate(d);
-        const h = (hrs[uid] && hrs[uid][ds]) || 0;
-        total += h;
-        let cls = "dcell";
-        if (h >= DAILY_GOAL) { cls += " met"; met++; }
-        else if (h > 0) cls += " partial";
-        if (ds === todayStr) cls += " today-col";
-        cells += `<td class="${cls}">${h > 0 ? num1(h) : ""}</td>`;
-      });
-      html += `<tr><td class="dperson">${esc(nameFor(uid))}</td>${cells}` +
-        `<td class="dmet">${met}/7</td><td class="num">${fmtHours(total)}</td></tr>`;
-    });
-    html += "</tbody>";
-    grid.innerHTML = html;
+    $("daily-today-empty").classList.add("hidden"); // "me" always shows my row
   }
 
   // ===========================================================================
