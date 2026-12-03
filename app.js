@@ -35,7 +35,6 @@
   let tick = null;          // interval for the live timer
   let range = "week";
   let whoFilter = "all";
-  let tasks = [];           // shared daily / weekly tasks
   const DAILY_GOAL = 5;     // target work hours per person per day
   let breakEntryId = null;  // which running entry the break counter is tracking
   let breakMark = 0;        // highest 30-min mark (minutes) already reminded
@@ -117,7 +116,6 @@
     mainScreen.classList.remove("hidden");
     await ensureProfile();
     await loadEntries();
-    await loadTasks();
     subscribeRealtime();
   }
 
@@ -149,89 +147,7 @@
     sb.channel("team-hours")
       .on("postgres_changes", { event: "*", schema: "public", table: "time_entries" },
         () => loadEntries())
-      .on("postgres_changes", { event: "*", schema: "public", table: "tasks" },
-        () => loadTasks())
       .subscribe();
-  }
-
-  // ===========================================================================
-  // TASKS (shared daily / weekly)
-  // ===========================================================================
-  $("task-form").addEventListener("submit", (e) => {
-    e.preventDefault();
-    const title = $("task-title").value.trim();
-    if (!title) return;
-    addTask(title, $("task-scope").value);
-    $("task-title").value = "";
-  });
-
-  async function loadTasks() {
-    const { data, error } = await sb.from("tasks")
-      .select("*").order("created_at", { ascending: true });
-    if (error) { console.error(error); return; }
-    tasks = data || [];
-    renderTasks();
-  }
-
-  async function addTask(title, scope) {
-    const period_date =
-      scope === "weekly" ? localDate(mondayOf(new Date())) : localDate(new Date());
-    const { error } = await sb.from("tasks").insert({
-      user_id: me.id, title, scope, period_date, done: false,
-    });
-    if (error) return alert(error.message);
-    await loadTasks();
-  }
-
-  async function toggleTask(id, done) {
-    const { error } = await sb.from("tasks").update({ done }).eq("id", id);
-    if (error) return alert(error.message);
-    await loadTasks();
-  }
-
-  async function deleteTask(id) {
-    const { error } = await sb.from("tasks").delete().eq("id", id);
-    if (error) return alert(error.message);
-    await loadTasks();
-  }
-
-  function renderTasks() {
-    const today = localDate(new Date());
-    const monday = localDate(mondayOf(new Date()));
-    renderTaskList(
-      "tasks-daily", "daily-empty",
-      tasks.filter((t) => t.scope === "daily" && t.period_date === today)
-    );
-    renderTaskList(
-      "tasks-weekly", "weekly-empty",
-      tasks.filter((t) => t.scope === "weekly" && t.period_date === monday)
-    );
-  }
-
-  function renderTaskList(ulId, emptyId, list) {
-    const ul = $(ulId);
-    ul.innerHTML = "";
-    $(emptyId).classList.toggle("hidden", list.length > 0);
-    list.forEach((t) => {
-      const mine = t.user_id === me.id;
-      const li = document.createElement("li");
-      li.className = "task-item" + (t.done ? " done" : "");
-      li.innerHTML = `
-        <label class="task-check">
-          <input type="checkbox" ${t.done ? "checked" : ""} ${mine ? "" : "disabled"}
-                 data-toggle="${t.id}" />
-          <span class="task-text">${esc(t.title)}</span>
-        </label>
-        <span class="task-owner" title="${esc(nameFor(t.user_id))}">${esc(shortName(t.user_id))}</span>
-        ${mine ? `<button class="task-del" title="Delete" data-tdel="${t.id}">✕</button>` : ""}`;
-      ul.appendChild(li);
-    });
-    ul.querySelectorAll("[data-toggle]").forEach((c) =>
-      c.addEventListener("change", () => toggleTask(c.dataset.toggle, c.checked))
-    );
-    ul.querySelectorAll("[data-tdel]").forEach((b) =>
-      b.addEventListener("click", () => deleteTask(b.dataset.tdel))
-    );
   }
 
   // ===========================================================================
@@ -552,22 +468,11 @@
   // ===========================================================================
   // UTIL
   // ===========================================================================
-  function shortName(uid) {
-    if (uid === me.id) return "You";
-    return (profiles[uid] || "Teammate").split(" ")[0];
-  }
   function localDate(d) {
     const x = new Date(d);
     const m = String(x.getMonth() + 1).padStart(2, "0");
     const day = String(x.getDate()).padStart(2, "0");
     return `${x.getFullYear()}-${m}-${day}`;
-  }
-  function mondayOf(d) {
-    const x = new Date(d);
-    const day = (x.getDay() + 6) % 7; // Monday = 0
-    x.setDate(x.getDate() - day);
-    x.setHours(0, 0, 0, 0);
-    return x;
   }
   function num1(h) {
     return h.toFixed(1).replace(/\.0$/, "");

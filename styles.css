@@ -159,25 +159,7 @@ code { background: rgba(130,140,170,.18); padding: 1px 5px; border-radius: 5px; 
 .section-title { font-size: 16px; margin: 0; display: flex; align-items: center; gap: 10px; }
 .goal-chip { background: var(--accent); color: #fff; font-size: 12px; font-weight: 700; padding: 2px 9px; border-radius: 20px; }
 
-/* ---------- Tasks ---------- */
-.card-summary { cursor: pointer; }
-.card-summary .section-title { display: inline-flex; vertical-align: middle; }
-.tasks-card[open] > .card-summary { margin-bottom: 18px; }
-.task-form { display: flex; gap: 8px; max-width: 480px; margin-bottom: 20px; }
-.task-scope { width: auto; flex: 0 0 auto; }
-.task-input { flex: 1; }
-.tasks-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
-.task-col-title { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 10px; }
-.task-sub { text-transform: none; letter-spacing: 0; font-weight: 500; opacity: .75; }
-.task-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.task-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); }
-.task-check { display: flex; align-items: center; gap: 9px; flex: 1; cursor: pointer; min-width: 0; }
-.task-check input { width: auto; flex: 0 0 auto; }
-.task-text { font-size: 14px; overflow-wrap: anywhere; }
-.task-item.done .task-text { text-decoration: line-through; color: var(--muted); }
-.task-owner { font-size: 11px; color: var(--muted); background: var(--card); border: 1px solid var(--line); padding: 1px 8px; border-radius: 20px; white-space: nowrap; }
-.task-del { background: transparent; border: 0; color: var(--muted); cursor: pointer; font-size: 13px; padding: 2px 6px; border-radius: 6px; }
-.task-del:hover { color: var(--danger); background: var(--card); }
+/* ---------- Empty-state text ---------- */
 .task-empty { color: var(--muted); font-size: 13px; margin: 4px 2px 0; }
 
 /* ---------- Today's hours ---------- */
@@ -209,8 +191,6 @@ code { background: rgba(130,140,170,.18); padding: 1px 5px; border-radius: 5px; 
   .field-wide { grid-column: span 2; }
   .timer-card { flex-direction: column; align-items: stretch; }
   .timer-right { max-width: none; }
-  .tasks-cols { grid-template-columns: 1fr; gap: 18px; }
-  .task-form { max-width: none; }
   .today-row { grid-template-columns: 96px 1fr auto; gap: 10px; }
   .entries th:nth-child(3), .entries td:nth-child(3),
   .entries th:nth-child(4), .entries td:nth-child(4) { display: none; }
