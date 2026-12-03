@@ -37,6 +37,8 @@
   let whoFilter = "all";
   let tasks = [];           // shared daily / weekly tasks
   const DAILY_GOAL = 5;     // target work hours per person per day
+  let breakEntryId = null;  // which running entry the break counter is tracking
+  let breakMark = 0;        // highest 30-min mark (minutes) already reminded
 
   // ===========================================================================
   // AUTH
@@ -243,7 +245,8 @@
         .eq("id", running.id);
       if (error) return alert(error.message);
     } else {
-      // Clock in
+      // Clock in — ask for notification permission (this click is a user gesture)
+      requestNotifyPermission();
       const { error } = await sb.from("time_entries").insert({
         user_id: me.id,
         started_at: new Date().toISOString(),
@@ -268,9 +271,20 @@
       btn.textContent = "Clock out";
       btn.classList.add("clocked");
       const start = new Date(running.started_at);
+      // Start the break counter once per clock-in, skipping any 30-min marks
+      // already passed (e.g. if the page was reloaded mid-session).
+      if (running.id !== breakEntryId) {
+        breakEntryId = running.id;
+        breakMark = Math.floor((Date.now() - start.getTime()) / 60000 / 30) * 30;
+      }
       const update = () => {
         const secs = Math.floor((Date.now() - start.getTime()) / 1000);
         disp.textContent = fmtClock(secs);
+        const mins = Math.floor(secs / 60);
+        if (mins >= breakMark + 30) {            // crossed the next 30-min mark
+          breakMark = Math.floor(mins / 30) * 30;
+          fireBreakReminder(breakMark);
+        }
       };
       update();
       tick = setInterval(update, 1000);
@@ -282,6 +296,8 @@
       btn.classList.remove("clocked");
       disp.textContent = "00:00:00";
       since.textContent = "";
+      breakEntryId = null;  // reset so the next clock-in starts fresh
+      breakMark = 0;
     }
   }
 
@@ -573,5 +589,67 @@
     return String(str).replace(/[&<>"']/g, (c) =>
       ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])
     );
+  }
+
+  // ===========================================================================
+  // BREAK / HOURS REMINDERS
+  // Fires at every 30-minute mark of continuous work; at full hours it also
+  // announces the hours worked. Shows an in-app toast and, if allowed, a
+  // desktop notification.
+  // ===========================================================================
+  function requestNotifyPermission() {
+    try {
+      if ("Notification" in window && Notification.permission === "default") {
+        Notification.requestPermission();
+      }
+    } catch (e) { /* ignore */ }
+  }
+
+  function fireBreakReminder(mark) {
+    const h = Math.floor(mark / 60);
+    const m = mark % 60;
+    let elapsed = "";
+    if (h) elapsed = h + (h === 1 ? " hour" : " hours");
+    if (m) elapsed += (elapsed ? " " : "") + m + " minutes";
+
+    if (m === 0) {
+      // Full-hour mark: announce the milestone (and still nudge a break).
+      notify(
+        `⏱️ ${h} hour${h > 1 ? "s" : ""} worked`,
+        `You've been working for ${elapsed}. Take a 5-minute break.`,
+        "hour"
+      );
+    } else {
+      notify(
+        "☕ Time for a break",
+        `You've been working for ${elapsed}. Take a 5-minute break.`,
+        "break"
+      );
+    }
+  }
+
+  function notify(title, body, kind) {
+    showToast(title, body, kind);
+    try {
+      if ("Notification" in window && Notification.permission === "granted") {
+        new Notification(title, { body, tag: "team-hours-break" });
+      }
+    } catch (e) { /* ignore */ }
+  }
+
+  function showToast(title, body, kind) {
+    const wrap = $("toasts");
+    if (!wrap) return;
+    const el = document.createElement("div");
+    el.className = "toast" + (kind === "break" ? " break" : "");
+    el.innerHTML =
+      `<div class="toast-body"><div class="toast-title"></div><div class="toast-text"></div></div>` +
+      `<button class="toast-close" aria-label="Dismiss">✕</button>`;
+    el.querySelector(".toast-title").textContent = title;
+    el.querySelector(".toast-text").textContent = body;
+    const close = () => el.remove();
+    el.querySelector(".toast-close").addEventListener("click", close);
+    wrap.appendChild(el);
+    setTimeout(close, 15000);
   }
 })();
