@@ -458,7 +458,7 @@
       return `<div class="today-row">
         <div class="today-name">${esc(nameFor(uid))}</div>
         <div class="today-bar"><div class="today-fill ${met ? "met" : ""}" style="width:${pct}%"></div></div>
-        <div class="today-val ${met ? "met" : ""}">${num1(h)} / ${DAILY_GOAL}h${met ? " ✓" : ""}</div>
+        <div class="today-val ${met ? "met" : ""}">${fmtHM(h)} / ${DAILY_GOAL}h${met ? " ✓" : ""}</div>
       </div>`;
     }).join("");
 
@@ -474,8 +474,14 @@
     const day = String(x.getDate()).padStart(2, "0");
     return `${x.getFullYear()}-${m}-${day}`;
   }
-  function num1(h) {
-    return h.toFixed(1).replace(/\.0$/, "");
+  function fmtHM(h) {
+    const total = Math.round(h * 60);   // total minutes
+    const hh = Math.floor(total / 60);
+    const mm = total % 60;
+    if (total === 0) return "0h";
+    if (hh === 0) return `${mm}m`;
+    if (mm === 0) return `${hh}h`;
+    return `${hh}h ${mm}m`;
   }
   function nameFor(uid) {
     if (uid === me.id) return myName + " (you)";
