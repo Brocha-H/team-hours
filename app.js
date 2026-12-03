@@ -350,7 +350,7 @@
     const totalCard = document.createElement("div");
     totalCard.className = "stat total";
     totalCard.innerHTML = `<div class="stat-name">Total${whoFilter === "me" ? " (you)" : " (team)"}</div>
-      <div class="stat-hours">${fmtHours(total)}</div>`;
+      <div class="stat-hours">${fmtHM(total)}</div>`;
     row.appendChild(totalCard);
 
     Object.keys(byPerson)
@@ -359,7 +359,7 @@
         const c = document.createElement("div");
         c.className = "stat";
         c.innerHTML = `<div class="stat-name">${esc(nameFor(uid))}</div>
-          <div class="stat-hours">${fmtHours(byPerson[uid])}</div>`;
+          <div class="stat-hours">${fmtHM(byPerson[uid])}</div>`;
         row.appendChild(c);
       });
   }
@@ -380,7 +380,7 @@
         <td>${s.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</td>
         <td>${en ? en.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
                   : '<span class="running-badge">running…</span>'}</td>
-        <td class="num">${en ? fmtHours(entryHours(e)) : "—"}</td>
+        <td class="num">${en ? fmtHM(entryHours(e)) : "—"}</td>
         <td>${e.project ? `<span class="pill">${esc(e.project)}</span>` : ""}</td>
         <td>${esc(e.note || "")}</td>
         <td class="row-actions">${mine ? `<button title="Delete" data-del="${e.id}">✕</button>` : ""}</td>`;
@@ -492,9 +492,6 @@
     const m = Math.floor((secs % 3600) / 60);
     const s = secs % 60;
     return [h, m, s].map((n) => String(n).padStart(2, "0")).join(":");
-  }
-  function fmtHours(h) {
-    return h.toFixed(2).replace(/\.00$/, "") + "h";
   }
   function esc(str) {
     return String(str).replace(/[&<>"']/g, (c) =>
