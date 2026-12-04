@@ -36,6 +36,7 @@
   let range = "week";
   let whoFilter = "all";
   const DAILY_GOAL = 5;     // target work hours per person per day
+  const WEEKLY_GOAL = DAILY_GOAL * 5; // 25h — 5h across 5 weekdays, made up any day
   let breakEntryId = null;  // which running entry the break counter is tracking
   let breakMark = 0;        // highest 30-min mark (minutes) already reminded
 
@@ -328,6 +329,7 @@
     const list = visibleEntries();
     renderSummary(list);
     renderDaily();
+    renderWeek();
     renderTable(list);
   }
 
@@ -466,8 +468,69 @@
   }
 
   // ===========================================================================
+  // THIS WEEK (weekly goal) — total hours Mon–Sun vs the weekly target, so
+  // hours missed on a weekday can be made up later in the same week (weekend).
+  // ===========================================================================
+  function renderWeek() {
+    const box = $("week-list");
+    const monday = weekStart();
+    $("week-goal-chip").textContent = WEEKLY_GOAL + "h goal";
+    $("week-label").textContent =
+      "Week of " + monday.toLocaleDateString([], { month: "short", day: "numeric" });
+
+    // Total hours logged this week (Mon 00:00 → now) per user.
+    const hrs = {};
+    const seen = {};
+    entries.forEach((e) => {
+      if (new Date(e.started_at) < monday) return;
+      seen[e.user_id] = true;
+      hrs[e.user_id] = (hrs[e.user_id] || 0) + entryHours(e);
+    });
+
+    let people;
+    if (whoFilter === "me") {
+      people = [me.id];
+    } else {
+      const others = Object.keys(seen).filter((id) => id !== me.id).sort((a, b) =>
+        nameFor(a).localeCompare(nameFor(b))
+      );
+      people = [me.id, ...others];
+    }
+
+    box.innerHTML = people.map((uid) => {
+      const h = hrs[uid] || 0;
+      const pct = Math.min(100, (h / WEEKLY_GOAL) * 100);
+      const met = h >= WEEKLY_GOAL;
+      const left = WEEKLY_GOAL - h;
+      let badge;
+      if (left > 0.016) {
+        badge = `<span class="wk-badge todo">${fmtHM(left)} to go</span>`;
+      } else if (left < -0.016) {
+        badge = `<span class="wk-badge done">+${fmtHM(-left)} over</span>`;
+      } else {
+        badge = `<span class="wk-badge done">✓ done</span>`;
+      }
+      return `<div class="today-row">
+        <div class="today-name">${esc(nameFor(uid))}</div>
+        <div class="today-bar"><div class="today-fill ${met ? "met" : ""}" style="width:${pct}%"></div></div>
+        <div class="wk-right">
+          <span class="today-val ${met ? "met" : ""}">${fmtHM(h)} / ${WEEKLY_GOAL}h</span>
+          ${badge}
+        </div>
+      </div>`;
+    }).join("");
+  }
+
+  // ===========================================================================
   // UTIL
   // ===========================================================================
+  function weekStart() {
+    const d = new Date();
+    const day = (d.getDay() + 6) % 7; // Monday = 0
+    d.setDate(d.getDate() - day);
+    d.setHours(0, 0, 0, 0);
+    return d;
+  }
   function localDate(d) {
     const x = new Date(d);
     const m = String(x.getMonth() + 1).padStart(2, "0");

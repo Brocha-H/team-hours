@@ -173,6 +173,10 @@ code { background: rgba(130,140,170,.18); padding: 1px 5px; border-radius: 5px; 
 .today-fill.met { background: var(--accent); }
 .today-val { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--muted); white-space: nowrap; }
 .today-val.met { color: var(--accent); }
+.wk-right { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+.wk-badge { font-size: 12px; font-weight: 700; padding: 2px 10px; border-radius: 20px; white-space: nowrap; }
+.wk-badge.todo { background: rgba(245, 158, 11, .18); color: var(--ink); }
+.wk-badge.done { background: rgba(16, 185, 129, .18); color: var(--accent); }
 
 /* ---------- Toasts (break / hours reminders) ---------- */
 .toasts { position: fixed; top: 16px; right: 16px; display: flex; flex-direction: column; gap: 10px; z-index: 1000; max-width: min(360px, calc(100vw - 32px)); }
